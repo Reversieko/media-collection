@@ -637,8 +637,10 @@ textarea:focus {
 }
 
 .detail-poster-frame {
+  position: relative;
   width: 100%;
   aspect-ratio: 2 / 3;
+  flex-shrink: 0;
   border-radius: 20px;
   overflow: hidden;
   background: var(--bg-pill);
