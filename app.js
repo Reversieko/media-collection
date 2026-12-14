@@ -52,8 +52,9 @@
     filters: {
       type: 'all',
       status: 'all',
+      genre: 'all',
       search: '',
-      sort: 'newest'
+      sort: 'title'
     },
     selectedId: null,
     pendingCoverFile: null
@@ -66,7 +67,7 @@
       'auth-view', 'auth-form', 'auth-email', 'auth-password', 'auth-error', 'auth-submit',
       'guest-error-view', 'app-shell', 'brand-link', 'mode-badge', 'demo-banner',
       'search-input', 'btn-demo-guest', 'btn-open-import', 'btn-open-share', 'btn-logout',
-      'showcase-view', 'type-filters', 'status-filters', 'sort-select', 'items-count',
+      'showcase-view', 'type-filters', 'status-filters', 'genre-select', 'sort-select', 'items-count',
       'poster-grid', 'empty-state', 'empty-title', 'empty-text', 'btn-empty-import', 'btn-reset-filters',
       'detail-view', 'btn-back', 'btn-edit-details', 'btn-delete-item',
       'detail-poster-frame', 'btn-change-cover', 'detail-type', 'detail-year', 'detail-genres',
@@ -472,11 +473,63 @@
   }
 
   /* ---------- Filtering & Sorting ---------- */
+  function cmpTitle(a, b) {
+    return (a.title || '').localeCompare(b.title || '', 'ru', {
+      sensitivity: 'base',
+      numeric: true
+    });
+  }
+
+  function renderGenreOptions() {
+    const counts = new Map();
+    for (const item of state.items) {
+      if (!Array.isArray(item.genres)) continue;
+      for (const g of item.genres) {
+        const name = String(g || '').trim();
+        if (!name) continue;
+        counts.set(name, (counts.get(name) || 0) + 1);
+      }
+    }
+
+    const sortedGenres = Array.from(counts.keys()).sort((a, b) =>
+      a.localeCompare(b, 'ru', { sensitivity: 'base' })
+    );
+
+    const select = els['genre-select'];
+    if (!select) return;
+
+    const current = state.filters.genre;
+    select.innerHTML = '';
+
+    const allOpt = document.createElement('option');
+    allOpt.value = 'all';
+    allOpt.textContent = 'Все жанры';
+    select.appendChild(allOpt);
+
+    for (const g of sortedGenres) {
+      const opt = document.createElement('option');
+      opt.value = g;
+      opt.textContent = `${g} (${counts.get(g)})`;
+      select.appendChild(opt);
+    }
+
+    if (current !== 'all' && counts.has(current)) {
+      select.value = current;
+    } else {
+      state.filters.genre = 'all';
+      select.value = 'all';
+    }
+  }
+
   function getFilteredItems() {
     const query = state.filters.search.trim().toLowerCase();
     const list = state.items.filter((item) => {
       if (state.filters.type !== 'all' && item.type !== state.filters.type) return false;
       if (state.filters.status !== 'all' && item.status !== state.filters.status) return false;
+      if (state.filters.genre !== 'all') {
+        const hasGenre = Array.isArray(item.genres) && item.genres.includes(state.filters.genre);
+        if (!hasGenre) return false;
+      }
       if (query) {
         const titleMatch = (item.title || '').toLowerCase().includes(query);
         const genresMatch = Array.isArray(item.genres)
@@ -489,16 +542,25 @@
 
     const sortBy = state.filters.sort;
     list.sort((a, b) => {
+      if (sortBy === 'genre') {
+        const ga = (Array.isArray(a.genres) && a.genres[0]) || 'яяя';
+        const gb = (Array.isArray(b.genres) && b.genres[0]) || 'яяя';
+        const gCmp = ga.localeCompare(gb, 'ru', { sensitivity: 'base' });
+        return gCmp !== 0 ? gCmp : cmpTitle(a, b);
+      }
       if (sortBy === 'rating') {
-        return (b.rating || 0) - (a.rating || 0);
+        const diff = (b.rating || 0) - (a.rating || 0);
+        return diff !== 0 ? diff : cmpTitle(a, b);
       }
       if (sortBy === 'year') {
-        return (b.year || 0) - (a.year || 0);
+        const diff = (b.year || 0) - (a.year || 0);
+        return diff !== 0 ? diff : cmpTitle(a, b);
       }
-      if (sortBy === 'title') {
-        return (a.title || '').localeCompare(b.title || '', 'ru');
+      if (sortBy === 'newest') {
+        const diff = new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+        return diff !== 0 ? diff : cmpTitle(a, b);
       }
-      return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+      return cmpTitle(a, b);
     });
 
     return list;
@@ -542,6 +604,7 @@
   }
 
   function renderShowcase() {
+    renderGenreOptions();
     const items = getFilteredItems();
     const grid = els['poster-grid'];
     grid.innerHTML = '';
@@ -551,6 +614,7 @@
     const hasFilters =
       state.filters.type !== 'all' ||
       state.filters.status !== 'all' ||
+      state.filters.genre !== 'all' ||
       state.filters.search.trim() !== '';
 
     if (items.length === 0) {
@@ -850,6 +914,12 @@
       renderShowcase();
     });
 
+    // Genre filter
+    els['genre-select'].addEventListener('change', (e) => {
+      state.filters.genre = e.target.value;
+      renderShowcase();
+    });
+
     // Sort
     els['sort-select'].addEventListener('change', (e) => {
       state.filters.sort = e.target.value;
@@ -860,8 +930,10 @@
     els['btn-reset-filters'].addEventListener('click', () => {
       state.filters.type = 'all';
       state.filters.status = 'all';
+      state.filters.genre = 'all';
       state.filters.search = '';
       els['search-input'].value = '';
+      els['genre-select'].value = 'all';
       els['type-filters'].querySelectorAll('.pill').forEach((p) => {
         p.classList.toggle('active', p.dataset.type === 'all');
       });

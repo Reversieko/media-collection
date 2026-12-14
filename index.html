@@ -111,12 +111,19 @@
               <button type="button" class="pill pill-subtle" data-status="planned">В планах</button>
             </div>
 
+            <label class="sort-wrap" aria-label="Фильтр по жанру">
+              <select id="genre-select" class="sort-select">
+                <option value="all">Все жанры</option>
+              </select>
+            </label>
+
             <label class="sort-wrap" aria-label="Сортировка">
               <select id="sort-select" class="sort-select">
-                <option value="newest">Сначала новые</option>
+                <option value="title" selected>По алфавиту</option>
+                <option value="genre">По жанру</option>
                 <option value="rating">По оценке</option>
                 <option value="year">По году</option>
-                <option value="title">По названию</option>
+                <option value="newest">Сначала новые</option>
               </select>
             </label>
           </div>
