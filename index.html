@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Моя коллекция — фильмы, сериалы и мультики</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Экран входа (показывается только в режиме Supabase без сессии и гостевого токена) -->
+  <section id="auth-view" class="auth-view hidden" aria-label="Вход в коллекцию">
+    <div class="auth-card">
+      <div class="auth-badge">Личная витрина</div>
+      <h1 class="auth-title">Моя коллекция</h1>
+      <p class="auth-subtitle">Войдите, чтобы просматривать фильмы, сериалы и оставлять заметки</p>
+      <form id="auth-form" class="auth-form">
+        <label class="field">
+          <span class="field-label">Email</span>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span class="field-label">Пароль</span>
+          <input id="auth-password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+        </label>
+        <p id="auth-error" class="form-error hidden"></p>
+        <button type="submit" id="auth-submit" class="btn btn-primary btn-full">Войти</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Сообщение об ошибке гостевой ссылки -->
+  <section id="guest-error-view" class="auth-view hidden" aria-label="Гостевая ссылка недоступна">
+    <div class="auth-card">
+      <div class="auth-badge">Гостевой доступ</div>
+      <h1 class="auth-title">Ссылка недействительна</h1>
+      <p class="auth-subtitle">Возможно, владелец отключил или пересоздал гостевую ссылку на эту коллекцию.</p>
+      <a href="./index.html" class="btn btn-secondary btn-full">На страницу входа</a>
+    </div>
+  </section>
+
+  <!-- Основное приложение -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="top-header">
+      <div class="container">
+        <div class="header-row">
+          <div class="brand-group">
+            <a href="#/" id="brand-link" class="brand-title">Моя коллекция</a>
+            <span id="mode-badge" class="mode-badge hidden"></span>
+          </div>
+
+          <div class="header-actions">
+            <label class="search-box" aria-label="Поиск по названию">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="M20 20l-3.5-3.5"></path>
+              </svg>
+              <input id="search-input" type="search" placeholder="Поиск по названию..." autocomplete="off" />
+            </label>
+
+            <button id="btn-demo-guest" type="button" class="btn btn-ghost hidden" title="Посмотреть сайт глазами гостя">
+              Как гость
+            </button>
+
+            <button id="btn-open-import" type="button" class="btn btn-primary owner-only">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+              <span>Импорт</span>
+            </button>
+
+            <button id="btn-open-share" type="button" class="btn btn-secondary owner-only">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="18" cy="5" r="3"></circle>
+                <circle cx="6" cy="12" r="3"></circle>
+                <circle cx="18" cy="19" r="3"></circle>
+                <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path>
+              </svg>
+              <span class="hide-on-xs">Гостевая ссылка</span>
+            </button>
+
+            <button id="btn-logout" type="button" class="btn btn-ghost hidden" title="Выйти">
+              Выйти
+            </button>
+          </div>
+        </div>
+
+        <!-- Баннер режима просмотра -->
+        <div id="demo-banner" class="info-banner hidden"></div>
+      </div>
+    </header>
+
+    <main class="main-content container">
+      <!-- Витрина коллекции -->
+      <section id="showcase-view" aria-label="Витрина коллекции">
+        <div class="filters-bar">
+          <div class="filter-group" id="type-filters" role="tablist" aria-label="Категории">
+            <button type="button" class="pill active" data-type="all">Все</button>
+            <button type="button" class="pill" data-type="movie">Фильмы</button>
+            <button type="button" class="pill" data-type="series">Сериалы</button>
+            <button type="button" class="pill" data-type="cartoon">Мультики</button>
+          </div>
+
+          <div class="filters-right">
+            <div class="filter-group status-group" id="status-filters" role="tablist" aria-label="Статус просмотра">
+              <button type="button" class="pill pill-subtle active" data-status="all">Все статусы</button>
+              <button type="button" class="pill pill-subtle" data-status="watched">Просмотрено</button>
+              <button type="button" class="pill pill-subtle" data-status="watching">Смотрю</button>
+              <button type="button" class="pill pill-subtle" data-status="planned">В планах</button>
+            </div>
+
+            <label class="sort-wrap" aria-label="Сортировка">
+              <select id="sort-select" class="sort-select">
+                <option value="newest">Сначала новые</option>
+                <option value="rating">По оценке</option>
+                <option value="year">По году</option>
+                <option value="title">По названию</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="collection-meta">
+          <span id="items-count" class="items-count"></span>
+        </div>
+
+        <div id="poster-grid" class="poster-grid"></div>
+
+        <div id="empty-state" class="empty-state hidden">
+          <div class="empty-icon" aria-hidden="true">✦</div>
+          <h2 id="empty-title">Пока ничего не найдено</h2>
+          <p id="empty-text">Попробуйте сбросить фильтры или добавьте первые фильмы через нейронку.</p>
+          <button id="btn-empty-import" type="button" class="btn btn-primary owner-only">Добавить через нейронку</button>
+          <button id="btn-reset-filters" type="button" class="btn btn-secondary hidden">Сбросить фильтры</button>
+        </div>
+      </section>
+
+      <!-- Страница одного тайтла -->
+      <section id="detail-view" class="detail-view hidden" aria-label="Карточка тайтла">
+        <div class="detail-topbar">
+          <button id="btn-back" type="button" class="btn btn-ghost back-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6"></path>
+            </svg>
+            <span>Назад к коллекции</span>
+          </button>
+
+          <div class="detail-top-actions owner-only">
+            <button id="btn-edit-details" type="button" class="btn btn-secondary btn-sm">Редактировать</button>
+            <button id="btn-delete-item" type="button" class="btn btn-danger-ghost btn-sm">Удалить</button>
+          </div>
+        </div>
+
+        <div class="detail-layout">
+          <div class="detail-poster-col">
+            <div id="detail-poster-frame" class="detail-poster-frame"></div>
+            <button id="btn-change-cover" type="button" class="btn btn-secondary btn-full owner-only cover-edit-btn">
+              Изменить обложку
+            </button>
+          </div>
+
+          <div class="detail-info-col">
+            <div class="detail-tags">
+              <span id="detail-type" class="tag tag-sky"></span>
+              <span id="detail-year" class="tag tag-soft hidden"></span>
+              <span id="detail-genres" class="detail-genres"></span>
+            </div>
+
+            <h1 id="detail-title" class="detail-title"></h1>
+
+            <div class="detail-controls">
+              <div class="control-block">
+                <span class="control-label">Статус</span>
+                <div id="detail-status-pills" class="status-selector"></div>
+              </div>
+
+              <div class="control-block">
+                <span class="control-label">Личная оценка <span id="detail-rating-value" class="rating-readout"></span></span>
+                <div id="detail-rating-buttons" class="rating-selector"></div>
+              </div>
+            </div>
+
+            <div class="detail-section">
+              <h2 class="section-heading">Краткое содержание</h2>
+              <p id="detail-summary" class="detail-summary"></p>
+            </div>
+
+            <div class="detail-section comment-section">
+              <div class="comment-header">
+                <h2 class="section-heading">Мой комментарий</h2>
+                <span id="comment-saved-state" class="saved-indicator hidden">Сохранено</span>
+              </div>
+
+              <div id="comment-owner-box" class="owner-only">
+                <textarea
+                  id="detail-comment-input"
+                  class="comment-textarea"
+                  rows="4"
+                  placeholder="Напишите свои впечатления, любимые моменты или почему решили посмотреть..."
+                ></textarea>
+                <div class="comment-actions">
+                  <button id="btn-save-comment" type="button" class="btn btn-primary">Сохранить комментарий</button>
+                </div>
+              </div>
+
+              <div id="comment-guest-box" class="guest-comment-box hidden">
+                <p id="detail-comment-readonly" class="guest-comment-text"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Модальное окно: Импорт через нейронку -->
+  <div id="modal-import" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-import-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="modal-import-title">Импорт через нейронку</h2>
+        <button type="button" class="icon-close" data-close-modal="modal-import" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="import-step">
+          <div class="import-step-head">
+            <span class="step-num">1</span>
+            <span>Скопируйте готовый промпт и отправьте его любой нейронке вместе со списком фильмов или сериалов</span>
+          </div>
+          <button id="btn-copy-prompt" type="button" class="btn btn-secondary">Скопировать промпт для нейронки</button>
+        </div>
+
+        <div class="import-step">
+          <div class="import-step-head">
+            <span class="step-num">2</span>
+            <span>Вставьте полученный JSON ниже (один объект или сразу список)</span>
+          </div>
+          <textarea
+            id="import-json-input"
+            class="json-textarea"
+            rows="9"
+            placeholder='[&#10;  {&#10;    "title": "Игра престолов",&#10;    "type": "series",&#10;    "year": 2011,&#10;    "genres": ["Фэнтези", "Драма"],&#10;    "status": "watched",&#10;    "rating": 9,&#10;    "poster_url": "https://...",&#10;    "summary": "Борьба за Железный трон..."&#10;  }&#10;]'
+          ></textarea>
+          <p id="import-preview-info" class="import-preview hidden"></p>
+          <p id="import-error" class="form-error hidden"></p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="modal-import">Отмена</button>
+        <button id="btn-submit-import" type="button" class="btn btn-primary">Добавить в коллекцию</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Гостевая ссылка -->
+  <div id="modal-share" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-share-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-share-title">Гостевая ссылка</h2>
+        <button type="button" class="icon-close" data-close-modal="modal-share" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          По этой ссылке друзья увидят всю коллекцию (обложки, описания, оценки и ваши комментарии), но ничего не смогут изменить.
+        </p>
+
+        <label class="toggle-row">
+          <span>Доступ по гостевой ссылке включён</span>
+          <input id="share-enabled-toggle" type="checkbox" class="toggle-input" />
+        </label>
+
+        <div class="share-link-box">
+          <input id="share-url-input" type="text" readonly aria-label="Гостевая ссылка" />
+          <button id="btn-copy-share" type="button" class="btn btn-primary btn-sm">Скопировать</button>
+        </div>
+
+        <div class="share-extra-actions">
+          <button id="btn-rotate-share" type="button" class="btn btn-secondary btn-sm">Пересоздать ссылку</button>
+          <a id="btn-preview-share" href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Открыть как гость</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Изменение обложки -->
+  <div id="modal-cover" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-cover-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-cover-title">Обложка тайтла</h2>
+        <button type="button" class="icon-close" data-close-modal="modal-cover" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span class="field-label">Ссылка на картинку (URL)</span>
+          <input id="cover-url-input" type="url" placeholder="https://example.com/poster.jpg" />
+        </label>
+
+        <div class="divider-text"><span>или загрузите файл с устройства</span></div>
+
+        <label class="file-upload-box">
+          <input id="cover-file-input" type="file" accept="image/*" />
+          <span>Выбрать картинку (JPG, PNG, WebP)</span>
+        </label>
+        <p id="cover-file-hint" class="muted-hint"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-clear-cover" type="button" class="btn btn-ghost">Удалить обложку</button>
+        <button id="btn-save-cover" type="button" class="btn btn-primary">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Редактирование данных -->
+  <div id="modal-edit" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-edit-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-edit-title">Редактировать информацию</h2>
+        <button type="button" class="icon-close" data-close-modal="modal-edit" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="edit-item-form" class="modal-body">
+        <label class="field">
+          <span class="field-label">Название</span>
+          <input id="edit-title" type="text" required />
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label">Категория</span>
+            <select id="edit-type">
+              <option value="movie">Фильм</option>
+              <option value="series">Сериал</option>
+              <option value="cartoon">Мультфильм</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Год</span>
+            <input id="edit-year" type="number" min="1900" max="2100" />
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">Жанры (через запятую)</span>
+          <input id="edit-genres" type="text" placeholder="Фантастика, Драма" />
+        </label>
+        <label class="field">
+          <span class="field-label">Краткое содержание</span>
+          <textarea id="edit-summary" rows="4"></textarea>
+        </label>
+        <div class="modal-footer modal-footer-inline">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-edit">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <script src="./demo-data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
