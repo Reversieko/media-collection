@@ -12,7 +12,7 @@ create table if not exists public.media_items (
   year integer check (year is null or (year >= 1880 and year <= 2100)),
   country text not null default '',
   genres text[] not null default '{}',
-  status text not null default 'watched' check (status in ('watched', 'watching', 'planned')),
+  status text not null default 'watched' check (status in ('watched', 'watching', 'planned', 'dropped')),
   rating integer check (rating is null or (rating >= 1 and rating <= 10)),
   poster_url text not null default '',
   summary text not null default '',

@@ -13,7 +13,8 @@
   const STATUS_LABELS = {
     watched: 'Просмотрено',
     watching: 'Смотрю',
-    planned: 'В планах'
+    planned: 'В планах',
+    dropped: 'Брошено'
   };
 
   const AI_PROMPT_TEMPLATE = `Сформируй JSON-массив для моей личной коллекции фильмов, сериалов и мультфильмов.
@@ -26,7 +27,7 @@
   "year": 2024,
   "country": "Страна производства (например: Южная Корея, Китай, Япония, США)",
   "genres": ["Жанр 1", "Жанр 2"],
-  "status": "watched | watching | planned",
+  "status": "watched | watching | planned | dropped",
   "rating": 8,
   "poster_url": "",
   "summary": "Краткое интересное описание сюжета без спойлеров (2-4 предложения)",
@@ -36,7 +37,7 @@
 Правила:
 - "original_title": английское или международное название — нужно, чтобы сайт сам автоматически нашёл обложку.
 - "type": строго "movie" (фильм), "series" (сериал) или "cartoon" (мультфильм/аниме).
-- "status": "watched" (просмотрено), "watching" (смотрю) или "planned" (в планах). По умолчанию "watched".
+- "status": "watched" (просмотрено), "watching" (смотрю), "planned" (в планах) или "dropped" (брошено). По умолчанию "watched".
 - "rating": целое число от 1 до 10 или null, если ещё не оценено.
 - "poster_url": оставь пустую строку "" — обложка подтянется автоматически (если знаешь 100% рабочую прямую ссылку, можно указать).
 
@@ -494,6 +495,9 @@
     const val = String(raw || '').trim().toLowerCase();
     if (['watching', 'смотрю', 'в процессе'].includes(val)) return 'watching';
     if (['planned', 'plan', 'в планах', 'запланировано'].includes(val)) return 'planned';
+    if (['dropped', 'abandoned', 'брошено', 'брошенное', 'брошеное', 'не досмотрено'].includes(val)) {
+      return 'dropped';
+    }
     return 'watched';
   }
 
