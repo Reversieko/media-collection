@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body>
   <!-- Экран входа (показывается только в режиме Supabase без сессии и гостевого токена) -->
@@ -254,7 +254,7 @@
             id="import-json-input"
             class="json-textarea"
             rows="9"
-            placeholder='[&#10;  {&#10;    "title": "Игра престолов",&#10;    "type": "series",&#10;    "year": 2011,&#10;    "genres": ["Фэнтези", "Драма"],&#10;    "status": "watched",&#10;    "rating": 9,&#10;    "poster_url": "https://...",&#10;    "summary": "Борьба за Железный трон..."&#10;  }&#10;]'
+            placeholder='[&#10;  {&#10;    "title": "Игра престолов",&#10;    "original_title": "Game of Thrones",&#10;    "type": "series",&#10;    "year": 2011,&#10;    "country": "США",&#10;    "genres": ["Фэнтези", "Драма"],&#10;    "status": "watched",&#10;    "rating": 9,&#10;    "poster_url": "",&#10;    "summary": "Борьба за Железный трон..."&#10;  }&#10;]'
           ></textarea>
           <p id="import-preview-info" class="import-preview hidden"></p>
           <p id="import-error" class="form-error hidden"></p>
@@ -309,6 +309,10 @@
           <span class="field-label">Ссылка на картинку (URL)</span>
           <input id="cover-url-input" type="url" placeholder="https://example.com/poster.jpg" />
         </label>
+
+        <button id="btn-auto-cover" type="button" class="btn btn-secondary btn-full">
+          Найти обложку автоматически
+        </button>
 
         <div class="divider-text"><span>или загрузите файл с устройства</span></div>
 
@@ -375,7 +379,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js"></script>
-  <script src="./demo-data.js?v=5"></script>
-  <script src="./app.js?v=5"></script>
+  <script src="./demo-data.js?v=6"></script>
+  <script src="./app.js?v=6"></script>
 </body>
 </html>

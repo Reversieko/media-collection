@@ -21,22 +21,24 @@
 
 {
   "title": "Название на русском",
+  "original_title": "Английское или оригинальное название (например: Squid Game, Death Note)",
   "type": "movie | series | cartoon",
   "year": 2024,
   "country": "Страна производства (например: Южная Корея, Китай, Япония, США)",
   "genres": ["Жанр 1", "Жанр 2"],
   "status": "watched | watching | planned",
   "rating": 8,
-  "poster_url": "Прямая ссылка на вертикальный постер (.jpg/.png) или пустая строка",
+  "poster_url": "",
   "summary": "Краткое интересное описание сюжета без спойлеров (2-4 предложения)",
   "comment": ""
 }
 
 Правила:
+- "original_title": английское или международное название — нужно, чтобы сайт сам автоматически нашёл обложку.
 - "type": строго "movie" (фильм), "series" (сериал) или "cartoon" (мультфильм/аниме).
 - "status": "watched" (просмотрено), "watching" (смотрю) или "planned" (в планах). По умолчанию "watched".
 - "rating": целое число от 1 до 10 или null, если ещё не оценено.
-- Если не уверен в прямой ссылке на картинку постера, оставь "poster_url": "".
+- "poster_url": оставь пустую строку "" — обложка подтянется автоматически (если знаешь 100% рабочую прямую ссылку, можно указать).
 
 Вот список того, что нужно добавить:
 [НАПИШИТЕ СЮДА НАЗВАНИЯ]`;
@@ -59,6 +61,7 @@
       sort: 'title'
     },
     selectedId: null,
+    showcaseScrollY: 0,
     pendingCoverFile: null
   };
 
@@ -80,7 +83,7 @@
       'import-error', 'btn-submit-import',
       'modal-share', 'share-enabled-toggle', 'share-url-input', 'btn-copy-share',
       'btn-rotate-share', 'btn-preview-share',
-      'modal-cover', 'cover-url-input', 'cover-file-input', 'cover-file-hint',
+      'modal-cover', 'cover-url-input', 'btn-auto-cover', 'cover-file-input', 'cover-file-hint',
       'btn-clear-cover', 'btn-save-cover',
       'modal-edit', 'edit-item-form', 'edit-title', 'edit-type', 'edit-year', 'edit-country',
       'edit-genres', 'edit-summary',
@@ -397,6 +400,85 @@
     return data.publicUrl;
   }
 
+  /* ---------- Automatic Poster Lookup ---------- */
+  async function findPosterAuto(item) {
+    try {
+      if (!state.isDemo && state.supabase) {
+        const { data, error } = await state.supabase.functions.invoke('find-poster', {
+          body: {
+            title: item.title || '',
+            original_title: item.original_title || '',
+            year: item.year || null,
+            type: item.type || 'series',
+            country: item.country || ''
+          }
+        });
+        if (!error && data && data.poster_url) {
+          return String(data.poster_url).trim();
+        }
+        return '';
+      }
+
+      const query = String(item.original_title || item.title || '').trim();
+      if (!query) return '';
+      const resp = await fetch(
+        'https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(query)
+      );
+      if (!resp.ok) return '';
+      const results = await resp.json();
+      if (Array.isArray(results)) {
+        for (const entry of results) {
+          const img = entry && entry.show && entry.show.image;
+          if (img && (img.original || img.medium)) {
+            return String(img.original || img.medium).trim();
+          }
+        }
+      }
+    } catch (_) {
+      // Ignore lookup errors so import/save never fails
+    }
+    return '';
+  }
+
+  async function fillMissingPosters(items, onProgress) {
+    const missingIndices = [];
+    for (let i = 0; i < items.length; i++) {
+      if (!items[i].poster_url) missingIndices.push(i);
+    }
+    if (missingIndices.length === 0) {
+      return { total: 0, found: 0 };
+    }
+
+    let cursor = 0;
+    let done = 0;
+    let found = 0;
+    const total = missingIndices.length;
+    const concurrency = Math.min(3, total);
+
+    const worker = async () => {
+      while (cursor < total) {
+        const idx = missingIndices[cursor++];
+        const url = await findPosterAuto(items[idx]);
+        if (url) {
+          items[idx].poster_url = url;
+          found++;
+        }
+        done++;
+        if (typeof onProgress === 'function') {
+          onProgress(done, total);
+        }
+      }
+    };
+
+    const workers = [];
+    for (let w = 0; w < concurrency; w++) {
+      workers.push(worker());
+    }
+    await Promise.all(workers);
+
+    return { total, found };
+  }
+
   /* ---------- JSON Import Normalization ---------- */
   function normalizeType(raw) {
     const val = String(raw || '').trim().toLowerCase();
@@ -464,6 +546,7 @@
 
       return {
         title,
+        original_title: String(raw.original_title || raw.english_title || raw.en_title || '').trim(),
         type: normalizeType(raw.type || raw.category),
         year,
         country: String(raw.country || '').trim(),
@@ -851,6 +934,9 @@
   function openDetail(id, skipHash) {
     const item = state.items.find((i) => i.id === id);
     if (!item) return;
+    if (state.selectedId === null) {
+      state.showcaseScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    }
     state.selectedId = id;
     els['showcase-view'].classList.add('hidden');
     els['detail-view'].classList.remove('hidden');
@@ -858,15 +944,32 @@
     if (!skipHash) {
       window.location.hash = 'item=' + encodeURIComponent(id);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   }
 
-  function closeDetail(skipHash) {
+  function closeDetail(skipHash, options) {
+    const wasOpen = state.selectedId !== null;
+    const shouldRestore = !options || options.restoreScroll !== false;
     state.selectedId = null;
     els['detail-view'].classList.add('hidden');
     els['showcase-view'].classList.remove('hidden');
     if (!skipHash && window.location.hash) {
       history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    if (wasOpen) {
+      if (shouldRestore) {
+        const targetY = state.showcaseScrollY || 0;
+        requestAnimationFrame(() => {
+          window.scrollTo(0, targetY);
+          setTimeout(() => {
+            if (state.selectedId === null && Math.abs((window.scrollY || 0) - targetY) > 4) {
+              window.scrollTo(0, targetY);
+            }
+          }, 60);
+        });
+      } else {
+        window.scrollTo(0, 0);
+      }
     }
   }
 
@@ -939,13 +1042,13 @@
     // Brand link -> back to showcase
     els['brand-link'].addEventListener('click', (e) => {
       e.preventDefault();
-      closeDetail();
+      closeDetail(false, { restoreScroll: false });
     });
 
     // Search
     els['search-input'].addEventListener('input', (e) => {
       state.filters.search = e.target.value;
-      if (state.selectedId) closeDetail();
+      if (state.selectedId) closeDetail(false, { restoreScroll: false });
       renderShowcase();
     });
 
@@ -1101,13 +1204,26 @@
       els['btn-submit-import'].disabled = true;
       els['btn-submit-import'].textContent = 'Добавление...';
       try {
+        let coverStats = { total: 0, found: 0 };
+        if (parsedItems.some((item) => !item.poster_url)) {
+          els['btn-submit-import'].textContent =
+            parsedItems.length > 1 ? 'Поиск обложек...' : 'Поиск обложки...';
+          coverStats = await fillMissingPosters(parsedItems, (done, total) => {
+            els['btn-submit-import'].textContent =
+              total > 1 ? `Поиск обложек (${done}/${total})...` : 'Поиск обложки...';
+          });
+        }
+
+        els['btn-submit-import'].textContent = 'Добавление...';
         await persistItemsInsert(parsedItems);
         els['import-json-input'].value = '';
         els['import-preview-info'].classList.add('hidden');
         closeModal('modal-import');
-        closeDetail();
+        closeDetail(false, { restoreScroll: false });
         renderShowcase();
-        showToast(`Добавлено: ${pluralizeItems(parsedItems.length)}`);
+        const coverNote =
+          coverStats.total > 0 ? ` (обложек найдено: ${coverStats.found}/${coverStats.total})` : '';
+        showToast(`Добавлено: ${pluralizeItems(parsedItems.length)}${coverNote}`);
       } catch (err) {
         els['import-error'].textContent = err.message || 'Ошибка при добавлении';
         els['import-error'].classList.remove('hidden');
@@ -1198,6 +1314,32 @@
       const file = e.target.files && e.target.files[0];
       state.pendingCoverFile = file || null;
       els['cover-file-hint'].textContent = file ? `Выбран файл: ${file.name}` : '';
+    });
+
+    els['btn-auto-cover'].addEventListener('click', async () => {
+      const item = state.items.find((i) => i.id === state.selectedId);
+      if (!item) return;
+      els['btn-auto-cover'].disabled = true;
+      els['btn-auto-cover'].textContent = 'Поиск обложки...';
+      try {
+        const foundUrl = await findPosterAuto(item);
+        if (!foundUrl) {
+          showToast('Обложка не нашлась автоматически — вставьте ссылку или загрузите файл', true);
+          return;
+        }
+        const updated = await persistItemUpdate(item.id, { poster_url: foundUrl });
+        els['cover-url-input'].value = foundUrl;
+        state.pendingCoverFile = null;
+        renderDetail(updated);
+        renderShowcase();
+        closeModal('modal-cover');
+        showToast('Обложка найдена и сохранена');
+      } catch (err) {
+        showToast(err.message || 'Не удалось найти обложку', true);
+      } finally {
+        els['btn-auto-cover'].disabled = false;
+        els['btn-auto-cover'].textContent = 'Найти обложку автоматически';
+      }
     });
 
     els['btn-clear-cover'].addEventListener('click', async () => {
@@ -1308,6 +1450,9 @@
   }
 
   async function init() {
+    if ('scrollRestoration' in history) {
+      history.scrollRestoration = 'manual';
+    }
     cacheElements();
     bindEvents();
 
