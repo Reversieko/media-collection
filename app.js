@@ -23,6 +23,7 @@
   "title": "Название на русском",
   "type": "movie | series | cartoon",
   "year": 2024,
+  "country": "Страна производства (например: Южная Корея, Китай, Япония, США)",
   "genres": ["Жанр 1", "Жанр 2"],
   "status": "watched | watching | planned",
   "rating": 8,
@@ -53,6 +54,7 @@
       type: 'all',
       status: 'all',
       genre: 'all',
+      country: 'all',
       search: '',
       sort: 'title'
     },
@@ -67,10 +69,10 @@
       'auth-view', 'auth-form', 'auth-email', 'auth-password', 'auth-error', 'auth-submit',
       'guest-error-view', 'app-shell', 'brand-link', 'mode-badge', 'demo-banner',
       'search-input', 'btn-demo-guest', 'btn-open-import', 'btn-open-share', 'btn-logout',
-      'showcase-view', 'type-filters', 'status-filters', 'genre-select', 'sort-select', 'items-count',
+      'showcase-view', 'type-filters', 'status-filters', 'genre-select', 'country-select', 'sort-select', 'items-count',
       'poster-grid', 'empty-state', 'empty-title', 'empty-text', 'btn-empty-import', 'btn-reset-filters',
       'detail-view', 'btn-back', 'btn-edit-details', 'btn-delete-item',
-      'detail-poster-frame', 'btn-change-cover', 'detail-type', 'detail-year', 'detail-genres',
+      'detail-poster-frame', 'btn-change-cover', 'detail-type', 'detail-year', 'detail-country', 'detail-genres',
       'detail-title', 'detail-status-pills', 'detail-rating-value', 'detail-rating-buttons',
       'detail-summary', 'comment-saved-state', 'comment-owner-box', 'detail-comment-input',
       'btn-save-comment', 'comment-guest-box', 'detail-comment-readonly',
@@ -80,7 +82,7 @@
       'btn-rotate-share', 'btn-preview-share',
       'modal-cover', 'cover-url-input', 'cover-file-input', 'cover-file-hint',
       'btn-clear-cover', 'btn-save-cover',
-      'modal-edit', 'edit-item-form', 'edit-title', 'edit-type', 'edit-year',
+      'modal-edit', 'edit-item-form', 'edit-title', 'edit-type', 'edit-year', 'edit-country',
       'edit-genres', 'edit-summary',
       'toast-container'
     ];
@@ -305,6 +307,7 @@
         title: item.title,
         type: item.type,
         year: item.year,
+        country: item.country || '',
         genres: item.genres,
         status: item.status,
         rating: item.rating,
@@ -324,6 +327,7 @@
       title: item.title,
       type: item.type,
       year: item.year,
+      country: item.country || '',
       genres: item.genres,
       status: item.status,
       rating: item.rating,
@@ -462,6 +466,7 @@
         title,
         type: normalizeType(raw.type || raw.category),
         year,
+        country: String(raw.country || '').trim(),
         genres,
         status: normalizeStatus(raw.status),
         rating,
@@ -521,6 +526,44 @@
     }
   }
 
+  function renderCountryOptions() {
+    const counts = new Map();
+    for (const item of state.items) {
+      const name = String(item.country || '').trim();
+      if (!name) continue;
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+
+    const sortedCountries = Array.from(counts.keys()).sort((a, b) =>
+      a.localeCompare(b, 'ru', { sensitivity: 'base' })
+    );
+
+    const select = els['country-select'];
+    if (!select) return;
+
+    const current = state.filters.country;
+    select.innerHTML = '';
+
+    const allOpt = document.createElement('option');
+    allOpt.value = 'all';
+    allOpt.textContent = 'Все страны';
+    select.appendChild(allOpt);
+
+    for (const c of sortedCountries) {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = `${c} (${counts.get(c)})`;
+      select.appendChild(opt);
+    }
+
+    if (current !== 'all' && counts.has(current)) {
+      select.value = current;
+    } else {
+      state.filters.country = 'all';
+      select.value = 'all';
+    }
+  }
+
   function getFilteredItems() {
     const query = state.filters.search.trim().toLowerCase();
     const list = state.items.filter((item) => {
@@ -530,12 +573,16 @@
         const hasGenre = Array.isArray(item.genres) && item.genres.includes(state.filters.genre);
         if (!hasGenre) return false;
       }
+      if (state.filters.country !== 'all') {
+        if (String(item.country || '').trim() !== state.filters.country) return false;
+      }
       if (query) {
         const titleMatch = (item.title || '').toLowerCase().includes(query);
+        const countryMatch = (item.country || '').toLowerCase().includes(query);
         const genresMatch = Array.isArray(item.genres)
           ? item.genres.some((g) => g.toLowerCase().includes(query))
           : false;
-        if (!titleMatch && !genresMatch) return false;
+        if (!titleMatch && !countryMatch && !genresMatch) return false;
       }
       return true;
     });
@@ -605,6 +652,7 @@
 
   function renderShowcase() {
     renderGenreOptions();
+    renderCountryOptions();
     const items = getFilteredItems();
     const grid = els['poster-grid'];
     grid.innerHTML = '';
@@ -615,6 +663,7 @@
       state.filters.type !== 'all' ||
       state.filters.status !== 'all' ||
       state.filters.genre !== 'all' ||
+      state.filters.country !== 'all' ||
       state.filters.search.trim() !== '';
 
     if (items.length === 0) {
@@ -681,6 +730,7 @@
 
       const metaParts = [];
       if (item.year) metaParts.push(item.year);
+      if (item.country) metaParts.push(item.country);
       if (Array.isArray(item.genres) && item.genres.length > 0) {
         metaParts.push(item.genres.slice(0, 2).join(', '));
       } else {
@@ -719,6 +769,13 @@
       els['detail-year'].classList.remove('hidden');
     } else {
       els['detail-year'].classList.add('hidden');
+    }
+
+    if (item.country) {
+      els['detail-country'].textContent = item.country;
+      els['detail-country'].classList.remove('hidden');
+    } else {
+      els['detail-country'].classList.add('hidden');
     }
 
     els['detail-genres'].textContent = Array.isArray(item.genres) ? item.genres.join(' · ') : '';
@@ -920,6 +977,12 @@
       renderShowcase();
     });
 
+    // Country filter
+    els['country-select'].addEventListener('change', (e) => {
+      state.filters.country = e.target.value;
+      renderShowcase();
+    });
+
     // Sort
     els['sort-select'].addEventListener('change', (e) => {
       state.filters.sort = e.target.value;
@@ -931,9 +994,11 @@
       state.filters.type = 'all';
       state.filters.status = 'all';
       state.filters.genre = 'all';
+      state.filters.country = 'all';
       state.filters.search = '';
       els['search-input'].value = '';
       els['genre-select'].value = 'all';
+      els['country-select'].value = 'all';
       els['type-filters'].querySelectorAll('.pill').forEach((p) => {
         p.classList.toggle('active', p.dataset.type === 'all');
       });
@@ -1179,6 +1244,7 @@
       els['edit-title'].value = item.title || '';
       els['edit-type'].value = item.type || 'movie';
       els['edit-year'].value = item.year || '';
+      els['edit-country'].value = item.country || '';
       els['edit-genres'].value = Array.isArray(item.genres) ? item.genres.join(', ') : '';
       els['edit-summary'].value = item.summary || '';
       openModal('modal-edit');
@@ -1193,6 +1259,7 @@
 
       const rawYear = parseInt(els['edit-year'].value, 10);
       const year = !Number.isNaN(rawYear) ? rawYear : null;
+      const country = els['edit-country'].value.trim();
       const genres = els['edit-genres'].value
         .split(',')
         .map((g) => g.trim())
@@ -1203,6 +1270,7 @@
           title,
           type: els['edit-type'].value,
           year,
+          country,
           genres,
           summary: els['edit-summary'].value.trim()
         });

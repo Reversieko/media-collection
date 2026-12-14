@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <!-- Экран входа (показывается только в режиме Supabase без сессии и гостевого токена) -->
@@ -52,12 +52,12 @@
           </div>
 
           <div class="header-actions">
-            <label class="search-box" aria-label="Поиск по названию">
+            <label class="search-box" aria-label="Поиск по названию, жанру или стране">
               <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <circle cx="11" cy="11" r="7"></circle>
                 <path d="M20 20l-3.5-3.5"></path>
               </svg>
-              <input id="search-input" type="search" placeholder="Поиск по названию..." autocomplete="off" />
+              <input id="search-input" type="search" placeholder="Поиск по названию, жанру, стране..." autocomplete="off" />
             </label>
 
             <button id="btn-demo-guest" type="button" class="btn btn-ghost hidden" title="Посмотреть сайт глазами гостя">
@@ -117,6 +117,12 @@
               </select>
             </label>
 
+            <label class="sort-wrap" aria-label="Фильтр по стране">
+              <select id="country-select" class="sort-select">
+                <option value="all">Все страны</option>
+              </select>
+            </label>
+
             <label class="sort-wrap" aria-label="Сортировка">
               <select id="sort-select" class="sort-select">
                 <option value="title" selected>По алфавиту</option>
@@ -172,6 +178,7 @@
             <div class="detail-tags">
               <span id="detail-type" class="tag tag-sky"></span>
               <span id="detail-year" class="tag tag-soft hidden"></span>
+              <span id="detail-country" class="tag tag-soft hidden"></span>
               <span id="detail-genres" class="detail-genres"></span>
             </div>
 
@@ -345,6 +352,10 @@
           </label>
         </div>
         <label class="field">
+          <span class="field-label">Страна</span>
+          <input id="edit-country" type="text" placeholder="Южная Корея" />
+        </label>
+        <label class="field">
           <span class="field-label">Жанры (через запятую)</span>
           <input id="edit-genres" type="text" placeholder="Фантастика, Драма" />
         </label>
@@ -364,7 +375,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js"></script>
-  <script src="./demo-data.js"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./demo-data.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
