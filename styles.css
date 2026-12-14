@@ -444,6 +444,8 @@ textarea:focus {
 .media-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  width: 100%;
   cursor: pointer;
 }
 
@@ -451,6 +453,7 @@ textarea:focus {
   position: relative;
   width: 100%;
   aspect-ratio: 2 / 3;
+  flex-shrink: 0;
   border-radius: var(--radius-lg);
   overflow: hidden;
   background: linear-gradient(155deg, #d7ecff 0%, #eff7ff 100%);
@@ -464,6 +467,8 @@ textarea:focus {
 }
 
 .poster-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -471,6 +476,8 @@ textarea:focus {
 }
 
 .poster-fallback {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   padding: 20px;
@@ -535,6 +542,8 @@ textarea:focus {
 }
 
 .card-info {
+  min-width: 0;
+  width: 100%;
   padding-top: 11px;
 }
 
@@ -544,6 +553,7 @@ textarea:focus {
   font-weight: 600;
   line-height: 1.3;
   color: var(--text-heading);
+  overflow-wrap: break-word;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1092,8 +1102,12 @@ textarea:focus {
   }
 
   .poster-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px 14px;
+  }
+
+  .sort-select {
+    max-width: 100%;
   }
 
   .detail-layout {
